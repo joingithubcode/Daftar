@@ -32,7 +32,7 @@ export function sampleDb() {
   let x = 20261221; const rnd = () => ((x = (x * 1103515245 + 12345) % 2147483648) / 2147483648);
   const int = (a, b) => a + Math.floor(rnd() * (b - a + 1)), one = (a) => a[int(0, a.length - 1)];
   const db = emptyDb(), now = today(); db.meta.sample = true;
-  const by = 'Umama';
+  const by = 'Noor';
   db['product-categories'] = ids('pc', ['Brakes', 'Filters', 'Engine', 'Fluids', 'Suspension and clutch', 'Electrical']);
   db.brands = ids('br', ['Hadi', 'Rahbar', 'Safa', 'Noor', 'Falak']);
   db.products = PRODUCTS.map(([name, sku, c, b, cost, price], i) => ({ id: `p${i + 1}`, name, sku, barcode: `89640010${String(1000 + i * 37)}`, categoryId: `pc${c}`, brandId: `br${b}`, unit: i === 17 ? 'Kit' : 'Pcs', type: i === 17 ? 'Assembly' : 'Inventory', cost, price, openingStock: i === 17 ? 0 : i === 16 ? 14 : int(70, 120), minStock: i === 11 ? 12 : i === 16 ? 6 : 10 }));
@@ -47,7 +47,7 @@ export function sampleDb() {
   db.teams = [{ id: 'tm1', name: 'Counter and field sales', lead: 'Hamza Tariq' }];
   db.departments = ids('dp', ['Sales', 'Store', 'Accounts']); db.designations = ids('dg', ['Sales executive', 'Store keeper', 'Accountant']);
   db.employees = ids('em', ['Hamza Tariq', 'Sana Iqbal', 'Usman Ghani', 'Adeel Raza'], (i) => ({ phone: `0300-55507${10 + i}`, departmentId: `dp${i === 3 ? 2 : 1}`, designationId: `dg${i === 3 ? 2 : 1}`, joined: `${now.slice(0, 4) - 2}-03-01`, salary: 45000 + i * 5000 }));
-  db.users = [{ id: 'us1', name: 'Umama', email: 'owner@example.com', role: 'Owner' }, { id: 'us2', name: 'Adeel Raza', email: 'store@example.com', role: 'Cashier' }];
+  db.users = [{ id: 'us1', name: 'Noor', email: 'owner@example.com', role: 'Owner' }, { id: 'us2', name: 'Adeel Raza', email: 'store@example.com', role: 'Cashier' }];
   db.industries = ids('in', ['Auto workshop', 'Transport', 'Car rental', 'Retail']); db.projects = ids('pj', ['Workshop supply 2026']); db['ticket-tags'] = ids('tt', ['Warranty', 'Delivery', 'Billing']); db['event-tags'] = ids('eg', ['First visit', 'Follow-up']);
   db['price-levels'] = [{ id: 'pl1', name: 'Workshop rate', percent: -5 }, { id: 'pl2', name: 'Fleet rate', percent: -8 }]; db.customers[1].priceLevelId = 'pl1';
   db.couriers = [{ id: 'co1', name: 'City Riders', phone: '0300-5550800' }];
