@@ -25,6 +25,5 @@ export const auth = {
     if (API_MODE !== 'rest') { tokenStore.set('mock'); return { name: 'Noor', email }; }
     const r = await request('POST', '/auth/login', { email, password }); tokenStore.set(r.token); return r.user;
   },
-  me: async () => (API_MODE !== 'rest' ? { name: 'Noor', email: 'owner@example.com', role: 'Owner' } : request('GET', '/auth/me')),
-  signOut: () => tokenStore.set(null),
+  me: async () => (API_MODE !== 'rest' ? { name: 'Noor', email: 'owner@example.com', role: 'Owner', ...(await settings.get('profile')) } : request('GET', '/auth/me')),  signOut: () => tokenStore.set(null),
 };
