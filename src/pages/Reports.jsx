@@ -1,0 +1,31 @@
+import { useState } from 'react';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { ChevronLeft, FileSpreadsheet, Printer, Search, Star } from 'lucide-react';
+import { getReport } from '../api/index.js';
+import { REPORTS, REPORT_GROUPS } from '../config/reports.js';
+import { RESOURCES } from '../config/resources.js';
+import { useAsync, useStored, useTitle } from '../lib/hooks.js';
+import { PERIODS, periodRange, showDate, today } from '../lib/format.js';
+import { printPage, saveFile, toCsv } from '../lib/files.js';
+import { Btn, Empty, Failed, Field, Icon, Loading, cx, useUi } from '../components/ui.jsx';
+import { RefSelect } from '../components/fields.jsx';
+import { Cell, isNum } from '../components/Cell.jsx';
+import { useCompany } from '../layout/company.jsx';
+
+export function Reports() {
+  useTitle('Reports'); const [q, set] = useState(''), [stars, setStars] = useStored('daftar-stars', ['profit-and-loss', 'customer-ledger', 'stock-on-hand-report']);
+  const match = (r) => `${r.title} ${r.desc}`.toLowerCase().includes(q.toLowerCase()), flip = (k) => setStars((s) => (s.includes(k) ? s.filter((x) => x !== k) : [...s, k]));
+  const groups = [...(q ? [] : [{ title: 'Favourites', items: stars.map((k) => REPORTS[k]).filter(Boolean) }]), ...REPORT_GROUPS].map((g) => ({ ...g, items: g.items.filter(match) })).filter((g) => g.items.length);
+  return <><div className="head"><h1>Reports</h1><div className="search"><Search size={17} /><input className="in" type="search" aria-label="Search reports" placeholder="Search reports" value={q} onChange={(e) => set(e.target.value)} /></div></div>{groups.length ? <div className="repcols">{groups.map((g) => <section key={g.title} className="card"><h2 style={{ padding: '16px 20px 12px' }}>{g.title}</h2>{g.items.map((r) => <div key={r.key} className="rep"><div className="grow"><Link to={`/reports/${r.key}`}>{r.title}</Link>{r.isNew && <span className="tag" style={{ marginLeft: 8, padding: '0 8px' }}>New</span>}<p className="muted small">{r.desc}</p></div><Icon icon={Star} label={stars.includes(r.key) ? `Remove ${r.title} from favourites` : `Add ${r.title} to favourites`} aria-pressed={stars.includes(r.key)} className={cx(stars.includes(r.key) && 'on')} fill={stars.includes(r.key) ? 'currentColor' : 'none'} onClick={() => flip(r.key)} /></div>)}</section>)}</div> : <div className="card"><Empty title={`No report matches "${q}"`} /></div>}</>;
+}
+export function ReportView() {
+  const { key } = useParams(), def = REPORTS[key], nav = useNavigate(), { notify } = useUi(), { company } = useCompany(), [params] = useSearchParams(); useTitle(def?.title);
+  const [period, setPeriod] = useState('month'), [range, setRange] = useState(() => { const [a] = periodRange(/month|comparison|history/.test(key) ? 'year' : 'month').cur; return { from: a, to: today() }; }), [pick, setPick] = useState(params.get('pick') || '');
+  const { data, loading, error, reload } = useAsync(() => getReport(key, { ...range, pick }), [key, range, pick]);
+  if (!def) return <div className="card"><Empty title="This report does not exist" action={<Btn to="/reports">See all reports</Btn>} /></div>;
+  const choose = (p) => { setPeriod(p); if (p !== 'custom') { const [a, b] = periodRange(p).cur; setRange({ from: a, to: b > today() ? today() : b }); } };
+  return <><div className="head noprint"><div style={{ marginRight: 'auto' }}><Link className="crumb" to="/reports"><ChevronLeft size={16} />Reports</Link><h1>{def.title}</h1><p>{def.desc}</p></div><Btn icon={Printer} disabled={!data?.rows.length} onClick={() => printPage(notify)}>Print</Btn><Btn icon={FileSpreadsheet} disabled={!data?.rows.length} onClick={async () => { try { notify(await saveFile(`${key}-${range.to}.csv`, toCsv(data.columns, data.rows))); } catch (e) { notify(e.message, 'bad'); } }}>Export CSV</Btn></div>
+    <div className="card">{!(data?.noDates && !data.pick) && <div className="tools noprint" style={{ alignItems: 'flex-end' }}>{data?.pick && <div style={{ width: 280 }}><Field label={RESOURCES[data.pick].one[0].toUpperCase() + RESOURCES[data.pick].one.slice(1)}>{(id) => <RefSelect id={id} resource={data.pick} value={pick} onChange={setPick} />}</Field></div>}{!data?.asOf && <><Field label="Period">{(id) => <select id={id} className="in" value={period} onChange={(e) => choose(e.target.value)}>{PERIODS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}<option value="custom">Custom</option></select>}</Field><Field label="From">{(id) => <input id={id} type="date" className="in" value={range.from} max={range.to} onChange={(e) => { if (e.target.value) { setPeriod('custom'); setRange({ ...range, from: e.target.value }); } }} />}</Field></>}<Field label={data?.asOf ? 'As of' : 'To'}>{(id) => <input id={id} type="date" className="in" value={range.to} onChange={(e) => { if (e.target.value) { setPeriod('custom'); setRange({ ...range, to: e.target.value }); } }} />}</Field></div>}
+      <div className="pad" style={{ paddingBottom: 0 }}><p className="strong">{company.name}</p>{data && !data.noDates && <p className="muted">{data.asOf ? `As of ${showDate(range.to)}` : `${showDate(range.from)} to ${showDate(range.to)}`}</p>}</div>
+      {error ? <Failed error={error} retry={reload} /> : !data ? <Loading /> : !data.rows.length ? <Empty title={data.empty ? 'Nothing to show' : 'No records in this period'}>{data.empty || 'Try a longer period.'}</Empty> : <div className="scroll" style={{ opacity: loading ? 0.6 : 1, padding: '10px 0' }}><table><thead><tr>{data.columns.map((c) => <th key={c.key} className={cx(isNum(c.type) && 'num')}>{c.label}</th>)}</tr></thead><tbody>{data.rows.slice(0, 1500).map((r, i) => { const to = r._link && `${RESOURCES[r._link[0]].path}/${r._link[1]}`; return <tr key={i} className={cx(r._head && 'sect', r._total && 'sum', to && 'tap')} onClick={() => to && nav(to)}>{data.columns.map((c) => <td key={c.key} className={cx(isNum(c.type) && 'num', isNum(c.type) && r[c.key] < 0 && 'bad')}>{r[c.key] === undefined || r[c.key] === '' ? '' : <Cell type={c.type} value={r[c.key]} />}</td>)}</tr>; })}</tbody></table>{data.rows.length > 1500 && <p className="muted pad">Showing the first 1,500 of {data.rows.length} rows. Export to see all of them.</p>}</div>}</div></>;
+}

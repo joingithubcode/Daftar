@@ -1,0 +1,31 @@
+import { useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { ChevronLeft, Printer } from 'lucide-react';
+import { api } from '../api/index.js';
+import { code128 } from '../lib/code128.js';
+import { useAsync, useTitle } from '../lib/hooks.js';
+import { num, whole } from '../lib/format.js';
+import { printPage } from '../lib/files.js';
+import { Btn, Failed, Field, Loading, useUi } from '../components/ui.jsx';
+import { RefSelect } from '../components/fields.jsx';
+import { useCompany } from '../layout/company.jsx';
+
+const START = { name: '', value: '12340987', unit: 'in', pageWidth: 2, pageHeight: 1, across: 1, gapX: 0, down: 1, gapY: 0, quantity: 10, barHeight: 28, barWidth: 1.5, marginTop: 4, showCompany: true, companySize: 10, showProduct: true, productSize: 10, showCode: true, codeSize: 11, showPrice: true, priceSize: 11 };
+export function Bars({ value, height, width }) { let x = 0; const bars = code128(value).flatMap((w, i) => { const r = i % 2 ? null : <rect key={i} x={x} width={w} height="1" />; x += w; return r || []; }); return <svg viewBox={`0 0 ${x || 1} 1`} preserveAspectRatio="none" shapeRendering="crispEdges" style={{ width: x * width, maxWidth: '88%', height, display: 'block' }} role="img" aria-label={`Barcode ${value}`}>{bars}</svg>; }
+export const Label = ({ v, company, product }) => <div style={{ width: `${v.pageWidth}${v.unit}`, height: `${v.pageHeight}${v.unit}`, background: '#fff', color: '#000', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', lineHeight: 1.2, paddingTop: num(v.marginTop), breakInside: 'avoid', textAlign: 'center' }}>{v.showCompany && <b style={{ fontSize: num(v.companySize) }}>{company}</b>}{v.showProduct && <span style={{ fontSize: num(v.productSize), whiteSpace: 'nowrap' }}>{product?.name || 'Product name'}</span>}<Bars value={product?.barcode || product?.sku || v.value} height={num(v.barHeight)} width={num(v.barWidth)} />{v.showCode && <span style={{ fontSize: num(v.codeSize) }}>{product?.barcode || product?.sku || v.value}</span>}{v.showPrice && <b style={{ fontSize: num(v.priceSize) }}>PKR {whole(product?.price || 0)}</b>}</div>;
+export default function BarcodeForm() {
+  const { id } = useParams(); useTitle('Barcode template'); const { data, error } = useAsync(() => (id ? api('barcode-templates').get(id) : START), [id]);
+  if (error) return <div className="card"><Failed error={error} /></div>; return data ? <Inner id={id} first={{ ...START, ...data }} /> : <div className="card"><Loading /></div>;
+}
+function Inner({ id, first }) {
+  const nav = useNavigate(), { notify } = useUi(), { company } = useCompany(), [v, set] = useState(first), [product, setProduct] = useState(null), [err, setErr] = useState(''), p = (x) => set((o) => ({ ...o, ...x }));
+  const N = (k, l) => <Field key={k} label={l}>{(i) => <input id={i} type="number" step="any" min="0" className="in" value={v[k]} onChange={(e) => p({ [k]: e.target.value })} />}</Field>, two = { gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' };
+  const save = async () => { if (!v.name.trim()) { setErr('Template name is required'); return; } try { await (id ? api('barcode-templates').update(id, v) : api('barcode-templates').create(v)); notify('Template saved'); nav('/pos-manager/barcodes'); } catch (e) { notify(e.message, 'bad'); } };
+  const n = Math.min(500, Math.max(1, num(v.quantity)));
+  return <><div className="head noprint"><div style={{ marginRight: 'auto' }}><Link className="crumb" to="/pos-manager/barcodes"><ChevronLeft size={16} />Barcode templates</Link><h1>{id ? v.name : 'New barcode template'}</h1></div><Btn icon={Printer} onClick={() => printPage(notify)}>Print {n} labels</Btn><Btn primary onClick={save}>Save template</Btn></div>
+    <div className="g3 noprint"><div className="card pad stack"><Field label="Template name" required error={err}>{(i) => <input id={i} className="in" value={v.name} onChange={(e) => { p({ name: e.target.value }); setErr(''); }} />}</Field><div className="fields" style={two}><Field label="Unit">{(i) => <select id={i} className="in" value={v.unit} onChange={(e) => p({ unit: e.target.value })}><option value="in">Inches</option><option value="cm">Centimetres</option><option value="mm">Millimetres</option></select>}</Field>{N('quantity', 'Labels to print')}{N('pageWidth', 'Label width')}{N('pageHeight', 'Label height')}{N('across', 'Labels across')}{N('gapX', 'Space across (px)')}{N('gapY', 'Space down (px)')}{N('marginTop', 'Top margin (px)')}</div></div>
+      <div className="card pad stack" style={{ alignContent: 'start' }}><h2>Barcode</h2><Field label="Print for a product">{(i) => <RefSelect id={i} resource="products" value={product?.id} label={product?.name} onChange={(_, x) => setProduct(x)} />}</Field><Field label="Test value" hint="Used in the preview when no product is chosen. Format is CODE128.">{(i) => <input id={i} className="in" value={v.value} onChange={(e) => p({ value: e.target.value })} />}</Field><div className="fields" style={two}>{N('barWidth', 'Bar width')}{N('barHeight', 'Bar height')}</div></div>
+      <div className="card pad"><h2>What to show</h2><ul className="listy">{[['showCompany', 'companySize', 'Company name'], ['showProduct', 'productSize', 'Product name'], ['showCode', 'codeSize', 'Barcode number'], ['showPrice', 'priceSize', 'Price']].map(([a, b, l]) => <li key={a}><label className="opt grow"><input type="checkbox" checked={v[a]} onChange={(e) => p({ [a]: e.target.checked })} />{l}</label><input type="number" className="in" style={{ width: 76 }} aria-label={`${l} font size`} disabled={!v[a]} value={v[b]} onChange={(e) => p({ [b]: e.target.value })} /></li>)}</ul></div></div>
+    <div className="sechead noprint"><h2>Preview</h2></div><div className="card pad noprint" style={{ display: 'grid', placeItems: 'center', overflow: 'auto', background: 'var(--soft)' }}><Label v={v} company={company.name} product={product} /></div>
+    <div className="printonly" style={{ display: 'grid', gridTemplateColumns: `repeat(${Math.max(1, num(v.across))}, max-content)`, columnGap: num(v.gapX), rowGap: num(v.gapY) }}>{Array.from({ length: n }, (_, i) => <Label key={i} v={v} company={company.name} product={product} />)}</div></>;
+}
