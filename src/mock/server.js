@@ -20,7 +20,7 @@ export function createServer(store) {
   const load = () => { if (!db) { try { db = JSON.parse(store.getItem(KEY)); } catch { db = null; } if (!db?.meta) db = sampleDb(); } return db; };
   const save = () => { cache = null; try { store.setItem(KEY, JSON.stringify(db)); } catch { /* storage full or blocked: memory still works */ } };
   const L = () => (cache ||= derive(load()));
-  const log = (action, key, d) => { db.audit.unshift({ at: `${today()}T${new Date().toTimeString().slice(0, 8)}`, user: 'Umama', action, docType: key, docId: d.id, label: d.number || d.name || d.title || d.company || RESOURCES[key]?.one }); db.audit.length = Math.min(db.audit.length, 400); };
+  const log = (action, key, d) => { db.audit.unshift({ at: `${today()}T${new Date().toTimeString().slice(0, 8)}`, user: 'Noor', action, docType: key, docId: d.id, label: d.number || d.name || d.title || d.company || RESOURCES[key]?.one }); db.audit.length = Math.min(db.audit.length, 400); };
 
   const rowsOf = (key) => {
     const d = load();
@@ -102,7 +102,7 @@ export function createServer(store) {
   };
   const create = (key, body) => {
     load(); check(key, body); const k = key === 'bank-accounts' ? 'accounts' : key;
-    const d = { ...inputOnly(copy(body)), id: k === 'accounts' ? body.code : `${{ customers: 'cu', vendors: 've', 'other-contacts': 'oc', prospects: 'pr', products: 'p' }[k] || k + '-'}${++db.meta.seq}`, createdBy: 'Umama', createdAt: new Date().toISOString() };
+    const d = { ...inputOnly(copy(body)), id: k === 'accounts' ? body.code : `${{ customers: 'cu', vendors: 've', 'other-contacts': 'oc', prospects: 'pr', products: 'p' }[k] || k + '-'}${++db.meta.seq}`, createdBy: 'Noor', createdAt: new Date().toISOString() };
     const wants = d.status; if (RESOURCES[k].kind === 'document') { d.status = 'Draft'; if (wants === 'Approved') { guard(k, d); d.status = 'Approved'; } }
     if (k === 'cash-registers') d.status = 'Closed';
     db[k].push(d); log(d.status === 'Approved' ? 'Approved' : 'Created', k, d); save(); return expand(k, copy(d));
